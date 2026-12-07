@@ -16,10 +16,17 @@ import { readFixtureSave } from '@/test/fixture-save';
 
 import { parseEldenRingData } from '../er-save-parser';
 import { Cond, leaves } from './cond';
+import { flagFacts } from './facts';
 import { GATES } from './gates';
 import { knownGaps, questProgress, QUESTS } from './index';
 import { flatten, Lock, type Quest } from './model';
-import { Outcome, type QuestProgress, StepState, Warning } from './progress';
+import {
+  deriveQuests,
+  Outcome,
+  type QuestProgress,
+  StepState,
+  Warning,
+} from './progress';
 import { rewardItem } from './rewards';
 
 // Invariants over every authored questline, then a golden snapshot against the fixture save.
@@ -161,6 +168,16 @@ it('a blank save starts every questline', () => {
     expect(Outcome.$is('NotStarted')(p.outcome)).toBe(true);
     expect(p.next.length).toBeGreaterThan(0);
   }
+});
+
+// Issue #14. Flags read off real saves that beat Edgar's Revenger's Shack invasion: the stage stays
+// at 3409 and his status dead flag 3403 is NEVER set (that's only for an NPC kill) — the invasion's
+// own defeat flag 1033440180 and the halberd lot 400061 are what change.
+it('completes Edgar once his invasion is beaten, though his dead flag stays off', () => {
+  const on = [3400, 3409, 1043319205, 400060, 1033440180, 400061];
+  const p = deriveQuests(QUESTS, flagFacts(on)).get('edgar');
+  expect(p?.states.get('revenger')?._tag).toBe('Done');
+  expect(p && Outcome.$is('Completed')(p.outcome)).toBe(true);
 });
 
 it('lists every unknown or unverified flag as the save-diff tool’s work queue', () => {

@@ -1,4 +1,4 @@
-import { all, any, flag, pickup, reached, talk } from '../cond';
+import { any, boss, pickup, reached, talk } from '../cond';
 import { GATES } from '../gates';
 import {
   defineQuest,
@@ -123,9 +123,12 @@ export const edgar = defineQuest(
       'Defeat Edgar the Revenger when he invades at Revenger’s Shack',
       {
         kind: 'boss',
-        // Not his halberd drop (lot flag 400061): he drops it wherever he is killed, so it would
-        // also mark an early kill at Castle Morne as the finale.
-        done: all(stage('invader'), flag(3403, 'status', 'Edgar dead')),
+        // The invasion's own "defeated" flag (`m60_33_44_00` CommonFunc_90005792), NOT his status
+        // dead flag 3403: that is only set when he dies as an NPC at Castle Morne / Irina's body
+        // (CommonFunc_90005702), so beating the phantom leaves 3403 off and stage 3409 on
+        // (issue #14). Not his halberd drop either (lot flag 400061): he drops it wherever he is
+        // killed, so it would also mark an early kill at Castle Morne as the finale.
+        done: boss(1033440180, 'Edgar’s invasion defeated'),
         evidence: 'script',
         requires: [
           needsGate(GATES.liurniaGrace),
