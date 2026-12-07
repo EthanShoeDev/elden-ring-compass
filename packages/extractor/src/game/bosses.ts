@@ -15,6 +15,7 @@ import type { EmevdError } from '../formats/emevd.ts';
 import type { FmgError } from '../formats/fmg.ts';
 import { decodeRow, type ParamError, parseParam } from '../formats/param.ts';
 import { loadParamdef, type ParamdefError } from '../formats/paramdef.ts';
+import { flagByCharacterOf, settleDefeatFlag } from './boss-defeat-flag.ts';
 import { type BossNamesError, resolveBossNames } from './boss-names.ts';
 import { mapAreaOf } from './map-archives.ts';
 import type { MapEntity } from './map-markers.ts';
@@ -22,7 +23,8 @@ import type { MapEntity } from './map-markers.ts';
 /**
  * Derives boss DEFEAT event flags from `GameAreaParam` (the param behind boss
  * arenas / fog gates) — base + DLC, straight from the install. Each row is a boss
- * arena; `defeatBossFlagId` is the save event flag set when that boss dies (the
+ * arena; `defeatBossFlagId` is (almost always — see `settleDefeatFlag`) the save
+ * event flag set when that boss dies (the
  * id the save parser checks; matches the legacy BOSSES.ts ids, e.g. Godrick
  * 10000800, Messmer 21010800, Radahn 20010800).
  *
@@ -38,7 +40,8 @@ export class BossesError extends Schema.TaggedError<
 >()('BossesError', { detail: Schema.String }) {}
 
 export interface BossArea {
-  readonly defeatFlagId: number; // GameAreaParam.defeatBossFlagId — the save flag
+  readonly areaId: number; // GameAreaParam row id (what PlayRegionParam.bossAreaId points at)
+  readonly defeatFlagId: number; // the save flag set on the kill (see settleDefeatFlag)
   readonly name: string | null; // from EMEVD EnableBossHealthBar (null if no boss bar)
   readonly foundFlagId: number;
   readonly challengeFlagId: number;
@@ -127,11 +130,21 @@ export const loadBosses = (
     const def = yield* loadParamdef('GameAreaParam');
     const names = yield* resolveBossNames(gameRoot, oo2corePath);
 
+    const flagByCharacter = flagByCharacterOf(names.characterByFlag);
     const bosses: BossArea[] = [];
     for (const r of param.rows) {
       const f = decodeRow(bytes, r.dataOffset, def, param.little);
-      const defeatFlagId = Number(f.get('defeatBossFlagId'));
-      if (defeatFlagId <= 0) continue; // a few non-boss rows
+      const paramFlag = Number(f.get('defeatBossFlagId'));
+      if (paramFlag <= 0) continue; // a few non-boss rows
+      const defeatFlagId = settleDefeatFlag(
+        paramFlag,
+        names.characterByFlag,
+        flagByCharacter,
+      );
+      if (defeatFlagId !== paramFlag)
+        yield* Effect.logInfo(
+          `boss defeat flag from death event (param holds the character id): ${paramFlag} → ${defeatFlagId}`,
+        );
       // The healthbar `character` equals the defeat flag for almost all bosses;
       // a few differ, so fall back to the flag seen in the boss event's init
       // call, then to the character the flag's death event kills (Radahn,
@@ -141,8 +154,10 @@ export const loadBosses = (
         names.byCharacter.get(defeatFlagId) ??
         names.byInitFlag.get(defeatFlagId) ??
         (killed === undefined ? undefined : names.byCharacter.get(killed)) ??
+        names.byInitFlag.get(paramFlag) ??
         null;
       bosses.push({
+        areaId: r.id,
         defeatFlagId,
         name,
         foundFlagId: Number(f.get('foundBossFlagId')),

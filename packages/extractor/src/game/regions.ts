@@ -17,7 +17,7 @@ import type { Grace } from './graces.ts';
  *   - **Placed regions** (`areaNo != 0`): a real spot in the world (`posX/Y/Z` set).
  *     These are the user-facing "regions" — emitted as `REGIONS`, named from the
  *     site of grace (`mapMenuUnlockEventId` → grace flag) and, when a region has no
- *     grace, from its boss arena (`bossAreaId` → `BossArea.defeatFlagId`, e.g. the
+ *     grace, from its boss arena (`bossAreaId` → `BossArea.areaId`, e.g. the
  *     Chapel of Anticipation → "Grafted Scion"). Both name sources are install-
  *     derived; no curated table is needed.
  *   - **Matchmaking regions** (`areaNo == 0`): multiplayer/invasion plumbing —
@@ -72,9 +72,7 @@ export const loadRegions = (
     const param = yield* parseParam(bytes);
     const def = yield* loadParamdef('PlayRegionParam');
     const graceByFlag = new Map(Arr.map(graces, (g) => [g.flagId, g] as const));
-    const bossByFlag = new Map(
-      Arr.map(bosses, (b) => [b.defeatFlagId, b] as const),
-    );
+    const bossByArea = new Map(Arr.map(bosses, (b) => [b.areaId, b] as const));
 
     const out: Region[] = [];
     const matchmakingRegionIds: number[] = [];
@@ -87,7 +85,7 @@ export const loadRegions = (
         continue;
       }
       const grace = graceByFlag.get(num(row, 'mapMenuUnlockEventId'));
-      const boss = bossByFlag.get(num(row, 'bossAreaId'));
+      const boss = bossByArea.get(num(row, 'bossAreaId'));
       // Prefer the site-of-grace name; fall back to the boss arena for placed
       // regions with no grace (e.g. the tutorial Chapel of Anticipation).
       const name = grace?.name ?? boss?.name ?? null;
