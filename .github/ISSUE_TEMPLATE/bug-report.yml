@@ -1,0 +1,20 @@
+name: Bug report
+description: Something on the site is wrong for your save.
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong?
+      description: What the site shows vs. what you expected. For map pins, include the x / y.
+    validations:
+      required: true
+
+  - type: textarea
+    id: save
+    attributes:
+      label: Save file (optional, but very helpful)
+      description: |
+        Zip `%AppData%\EldenRing\<Steam ID>\ER0000.sl2` and drag the zip here.
+        Note: it contains your Steam ID and will be public.
